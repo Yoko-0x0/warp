@@ -999,9 +999,9 @@ impl LLMPreferences {
         available: &'a AvailableLLMs,
         app: &'a AppContext,
     ) -> &'a LLMInfo {
-        available
-            .usable_default_llm_info(app)
-            .or_else(|| self.custom_llm_choices(app).next())
+        self.custom_llm_choices(app)
+            .next()
+            .or_else(|| available.usable_default_llm_info(app))
             .unwrap_or_else(|| available.default_llm_info())
     }
 
@@ -2377,7 +2377,7 @@ fn get_new_agent_mode_choices(
 fn build_custom_llm_infos(endpoints: &[CustomEndpoint]) -> Vec<LLMInfo> {
     endpoints
         .iter()
-        .filter(|ep| !ep.url.trim().is_empty() && !ep.api_key.is_empty())
+        .filter(|ep| !ep.url.trim().is_empty())
         .flat_map(|endpoint| {
             endpoint
                 .models

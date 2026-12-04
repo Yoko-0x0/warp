@@ -728,24 +728,11 @@ impl DriveIndex {
     }
 
     fn team_cta_sections(
-        has_teams: bool,
-        current_workspace: Option<&Workspace>,
-        num_joinable_teams: usize,
+        _has_teams: bool,
+        _current_workspace: Option<&Workspace>,
+        _num_joinable_teams: usize,
     ) -> Vec<DriveIndexSection> {
-        if has_teams {
-            return Vec::new();
-        }
-        let is_native_workspace =
-            current_workspace.is_some_and(Workspace::is_native_workspaces_enabled);
-
-        let mut sections = Vec::new();
-        if num_joinable_teams > 0 {
-            sections.push(DriveIndexSection::JoinTeam);
-        }
-        if !is_native_workspace {
-            sections.push(DriveIndexSection::CreateATeam);
-        }
-        sections
+        Vec::new()
     }
 
     fn join_team_header_text(total_teammates: i64) -> String {

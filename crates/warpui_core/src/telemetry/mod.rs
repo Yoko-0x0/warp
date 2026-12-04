@@ -80,8 +80,7 @@ pub fn record_event(
     contains_ugc: bool,
     timestamp: DateTime<Utc>,
 ) {
-    let mut telemetry = TELEMETRY.lock();
-    telemetry.record_event(
+    let _ = (
         user_id,
         anonymous_id,
         name,
@@ -92,8 +91,7 @@ pub fn record_event(
 }
 
 pub fn record_identify_user_event(user_id: String, anonymous_id: String, timestamp: DateTime<Utc>) {
-    let mut telemetry = TELEMETRY.lock();
-    telemetry.record_identify_user_event(user_id, anonymous_id, timestamp);
+    let _ = (user_id, anonymous_id, timestamp);
 }
 
 /// Adds a 'App Active' event to the global event queue.  This should only be called in an async
@@ -103,8 +101,7 @@ pub fn record_app_active_event(
     anonymous_id: String,
     timestamp: DateTime<Utc>,
 ) {
-    let mut telemetry = TELEMETRY.lock();
-    telemetry.record_app_active(user_id, anonymous_id, timestamp);
+    let _ = (user_id, anonymous_id, timestamp);
 }
 
 pub fn flush_events() -> Vec<Event> {

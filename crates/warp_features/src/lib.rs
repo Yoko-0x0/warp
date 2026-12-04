@@ -1121,6 +1121,27 @@ impl FeatureFlag {
             );
         }
 
+        if matches!(
+            self,
+            FeatureFlag::ForceLogin
+                | FeatureFlag::AvatarInTabBar
+                | FeatureFlag::AccountFirstOnboarding
+                | FeatureFlag::CloudMode
+                | FeatureFlag::CloudModeFromLocalSession
+                | FeatureFlag::CloudModeHostSelector
+                | FeatureFlag::CloudModeImageContext
+                | FeatureFlag::CloudModeSetupV2
+                | FeatureFlag::CloudModeInputV2
+                | FeatureFlag::CrashReporting
+                | FeatureFlag::CocoaSentry
+                | FeatureFlag::WithSandboxTelemetry
+                | FeatureFlag::AgentModeAnalytics
+                | FeatureFlag::GlobalAIAnalyticsBanner
+                | FeatureFlag::GlobalAIAnalyticsCollection
+        ) {
+            return false;
+        }
+
         overrides::get_override(*self)
             .or(USER_PREFERENCE_MAP[*self as usize].get())
             .or(Some(FLAG_STATES[*self as usize].load(Ordering::Relaxed)))

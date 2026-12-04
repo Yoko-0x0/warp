@@ -2,6 +2,7 @@ pub(crate) mod convert_conversation;
 mod convert_from;
 mod convert_to;
 mod r#impl;
+pub(crate) mod local_provider;
 
 use std::collections::HashSet;
 use std::path::Path;
@@ -186,6 +187,7 @@ pub struct RequestParams {
     pub parent_agent_id: Option<String>,
     /// The display name for this agent (e.g. "Agent 1"), assigned by the orchestrator.
     pub agent_name: Option<String>,
+    pub target_task_id: Option<String>,
 }
 
 pub type Event = Result<warp_multi_agent_api::ResponseEvent, Arc<AIApiError>>;
@@ -248,6 +250,7 @@ impl RequestParams {
             supported_tools_override: None,
             parent_agent_id: None,
             agent_name: None,
+            target_task_id: None,
         }
     }
 
@@ -460,6 +463,10 @@ impl RequestParams {
             supported_tools_override: request_input.supported_tools_override.clone(),
             parent_agent_id: None,
             agent_name: None,
+            target_task_id: request_input
+                .input_messages
+                .first()
+                .map(|(task_id, _)| task_id.to_string()),
         }
     }
 }
