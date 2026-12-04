@@ -24,6 +24,7 @@ fn safe_browser_open_url_accepts_warp_channel_urls() {
         "warpdev",
         "warplocal",
         "warposs",
+        "warp0x0",
         "warpintegration",
     ] {
         let url = format!("{scheme}://action/focus_cloud_mode");

@@ -326,20 +326,23 @@ fn custom_endpoint_definitions_reject_duplicate_model_config_keys() {
 }
 
 #[test]
-fn custom_endpoint_url_requires_public_https() {
+fn custom_endpoint_url_accepts_http_and_local_hosts() {
     for valid in [
         "https://api.example.com/v1",
         "https://openrouter.ai/api/v1",
         "https://8.8.8.8/v1",
+        "http://api.example.com/v1",
+        "http://localhost:11434/v1",
+        "https://localhost:8080",
+        "http://127.0.0.1:11434/v1",
+        "https://10.0.0.1/v1",
+        "https://[::1]/v1",
     ] {
         assert_eq!(validate_custom_endpoint_url(valid), Ok(()));
     }
     for invalid in [
-        "http://api.example.com/v1",
-        "https://localhost:8080",
-        "https://127.0.0.1/v1",
-        "https://10.0.0.1/v1",
-        "https://[::1]/v1",
+        "ftp://files.example.com",
+        "ws://socket.example.com",
         "not a url",
     ] {
         assert!(
@@ -422,7 +425,7 @@ fn endpoint_definitions_join_keys_fail_closed_and_recover() {
         manager.read(&app, |manager, _| {
             assert_eq!(manager.custom_endpoint_key(&endpoint_id), None);
             assert_eq!(manager.custom_endpoints()[0].api_key, "");
-            assert!(manager.custom_model_providers_for_request(true).is_none());
+            assert!(manager.custom_model_providers_for_request(true).is_some());
         });
     });
 }
@@ -542,12 +545,17 @@ fn has_any_key_true_for_custom_endpoints_only() {
 }
 
 #[test]
-fn has_any_key_false_for_endpoint_with_empty_api_key() {
+fn has_any_key_true_for_endpoint_with_empty_api_key() {
     let keys = ApiKeys {
-        custom_endpoints: vec![endpoint("ep", "https://a.io", "", &[("m", None)])],
+        custom_endpoints: vec![endpoint(
+            "ep",
+            "http://localhost:11434/v1",
+            "",
+            &[("m", None)],
+        )],
         ..Default::default()
     };
-    assert!(!keys.has_any_key());
+    assert!(keys.has_any_key());
 }
 
 // ── provider_key_count ─────────────────────────────────────────
@@ -665,17 +673,23 @@ fn byok_disabled_returns_none_even_with_endpoints() {
 }
 
 #[test]
-fn empty_api_key_endpoints_are_skipped() {
+fn empty_api_key_endpoints_are_included() {
     let mgr = make_manager(ApiKeys {
         custom_endpoints: vec![
-            endpoint_with_keys("empty", "https://a.io", "", &[("m", None, "uuid-x")]),
+            endpoint_with_keys(
+                "empty",
+                "http://localhost:11434/v1",
+                "",
+                &[("m", None, "uuid-x")],
+            ),
             endpoint_with_keys("ok", "https://b.io", "k", &[("m", None, "uuid-y")]),
         ],
         ..Default::default()
     });
     let result = mgr.custom_model_providers_for_request(true).unwrap();
-    assert_eq!(result.providers.len(), 1);
-    assert_eq!(result.providers[0].base_url, "https://b.io");
+    assert_eq!(result.providers.len(), 2);
+    assert_eq!(result.providers[0].base_url, "http://localhost:11434/v1");
+    assert_eq!(result.providers[1].base_url, "https://b.io");
 }
 
 #[test]

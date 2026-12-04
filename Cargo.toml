@@ -481,7 +481,7 @@ miniz_oxide.opt-level = 3
 # binaries with better runtime performance with little build-time overhead.
 [profile.release-lto]
 inherits = "release"
-lto = "thin"
+lto = false
 
 # A shorthand profile for `release-lto`.
 # Windows enforces that any path is a maximum of 255 characters and

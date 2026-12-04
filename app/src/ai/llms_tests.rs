@@ -419,10 +419,15 @@ fn custom_endpoint_usage_display_label_resolves_alias_name_and_generic_fallback(
 }
 
 #[test]
-fn custom_llm_infos_skip_endpoints_with_empty_api_key() {
+fn custom_llm_infos_include_endpoints_with_empty_api_key() {
     let keys = ai::api_keys::ApiKeys {
         custom_endpoints: vec![
-            endpoint("bad", "https://a.io", "", vec![model("m", None, "uuid-x")]),
+            endpoint(
+                "local",
+                "http://localhost:11434/v1",
+                "",
+                vec![model("m", None, "uuid-x")],
+            ),
             endpoint(
                 "good",
                 "https://b.io",
@@ -433,8 +438,9 @@ fn custom_llm_infos_skip_endpoints_with_empty_api_key() {
         ..Default::default()
     };
     let infos = build_custom_llm_infos(&keys.custom_endpoints);
-    assert_eq!(infos.len(), 1);
-    assert_eq!(infos[0].id.as_str(), "uuid-y");
+    assert_eq!(infos.len(), 2);
+    assert_eq!(infos[0].id.as_str(), "uuid-x");
+    assert_eq!(infos[1].id.as_str(), "uuid-y");
 }
 
 #[test]

@@ -6,6 +6,7 @@ use warp_core::features::FeatureFlag;
 use warp_multi_agent_api as api;
 
 use super::convert_to::convert_input;
+use super::local_provider;
 use super::{ConvertToAPITypeError, RequestParams, ResponseStream};
 use crate::ai::agent::redaction;
 use crate::ai::blocklist::video_recording_enabled;
@@ -19,6 +20,13 @@ pub async fn generate_multi_agent_output(
     team_scope: RequestTeamScope,
     cancellation_rx: futures::channel::oneshot::Receiver<()>,
 ) -> Result<ResponseStream, ConvertToAPITypeError> {
+    if local_provider::should_use_local_provider(&params, server_api.as_ref()) {
+        if params.should_redact_secrets {
+            redaction::redact_inputs(&mut params.input);
+        }
+        return local_provider::generate_local_multi_agent_output(params, cancellation_rx).await;
+    }
+
     let supported_tools = params
         .supported_tools_override
         .take()

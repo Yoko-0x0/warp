@@ -2,6 +2,10 @@
 
 This file provides guidance when working with code in this repository.
 
+## Warp0x0 Fork Invariants (MANDATORY)
+
+This repository is the **Warp0x0** local-first, privacy-focused fork. Before modifying authentication, telemetry, crash reporting, feature flags, settings navigation, custom AI endpoints, paths/branding, or merging changes from upstream (`warpdotdev/warp`), **you MUST read and preserve all invariants documented in [`WARP0X0.md`](./WARP0X0.md)**. Never re-enable telemetry, Sentry, forced login, cloud paywalls, or localhost/HTTP restrictions on custom AI endpoints.
+
 ## Development Commands
 
 ### Build and Run

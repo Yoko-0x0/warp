@@ -12,7 +12,7 @@ Param (
     [String]$ARTIFACT = 'app',
 
     [ValidateSet('local', 'dev', 'preview', 'stable', 'oss')]
-    [String]$CHANNEL = 'dev',
+    [String]$CHANNEL = 'oss',
 
     [Alias('release-tag')]
     [String]$RELEASE_TAG = '',
@@ -156,8 +156,8 @@ if ("$CHANNEL" -eq 'local') {
     $APP_NAME = 'Warp'
 } elseif ("$CHANNEL" -eq 'oss') {
     $WARP_BIN = 'warp-oss'
-    $BINARY_NAME = 'warp-oss.exe'
-    $APP_NAME = 'WarpOss'
+    $BINARY_NAME = 'warp0x0.exe'
+    $APP_NAME = 'Warp0x0'
     # The OSS channel does not ship Sentry, so drop the crash_reporting feature
     # (which would otherwise pull in the Sentry SDK as a dependency).
     $FEATURES = 'release_bundle,gui'
@@ -175,14 +175,14 @@ if ($IS_TUI) {
         'dev' { 'WarpAgentCLIDev' }
         'preview' { 'WarpAgentCLIPreview' }
         'stable' { 'WarpAgentCLI' }
-        'oss' { 'WarpAgentCLIOss' }
+        'oss' { 'Warp0x0AgentCLI' }
     }
     $CLI_NAME = switch ($CHANNEL) {
         'local' { 'warp' }
         'dev' { 'warp-dev' }
         'preview' { 'warp-preview' }
         'stable' { 'warp' }
-        'oss' { 'warp-oss' }
+        'oss' { 'warp0x0' }
     }
     $INSTALL_DIR_NAME = switch ($CHANNEL) {
         'local' { 'tui-local' }

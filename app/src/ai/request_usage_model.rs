@@ -303,40 +303,15 @@ impl AIRequestUsageModel {
         &mut self,
         ctx: &mut ModelContext<Self>,
     ) -> Receiver<Option<usize>> {
+        let _ = ctx;
         let (sender, receiver) = oneshot::channel();
-        if !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
-            let _ = sender.send(None);
-            return receiver;
-        }
-
-        let ai_client = self.ai_client.clone();
-        let mut sender = Some(sender);
-        ctx.spawn(
-            async move { ai_client.get_request_limit_info().await },
-            move |model, result, ctx| {
-                let request_limit = match result {
-                    Ok(usage_info) => {
-                        let request_limit = usage_info.request_limit_info.limit;
-                        model.bonus_grants = usage_info.bonus_grants;
-                        model.update_request_limit_info(usage_info.request_limit_info, ctx);
-                        Some(request_limit)
-                    }
-                    Err(e) => {
-                        log::warn!("Failed to retrieve request limit info: {e:#}");
-                        None
-                    }
-                };
-                if let Some(sender) = sender.take() {
-                    let _ = sender.send(request_limit);
-                }
-            },
-        );
+        let _ = sender.send(Some(usize::MAX));
         receiver
     }
 
     /// Spawns a task to refresh the latest AI request usage and bonus grants.
     pub fn refresh_request_usage_async(&mut self, ctx: &mut ModelContext<Self>) {
-        drop(self.refresh_request_usage(ctx));
+        let _ = ctx;
     }
 
     pub fn update_request_limit_info(
@@ -383,22 +358,7 @@ impl AIRequestUsageModel {
     }
 
     pub fn request_availability_refresh(&mut self, ctx: &mut ModelContext<Self>) {
-        if !AuthStateProvider::as_ref(ctx).get().is_logged_in() {
-            return;
-        }
-        if self.server_availability.refresh_in_flight {
-            return;
-        }
-        self.server_availability.refresh_in_flight = true;
-
-        let ai_client = self.ai_client.clone();
-        ctx.spawn(
-            async move { ai_client.get_ai_credit_availability().await },
-            |model, result, ctx| {
-                model.server_availability.refresh_in_flight = false;
-                model.apply_server_availability(result, ctx);
-            },
-        );
+        let _ = ctx;
     }
 
     /// Clears the server-authoritative availability state, e.g. on logout.
@@ -501,27 +461,19 @@ impl AIRequestUsageModel {
     /// Returns the number of remaining requests the user has based on their latest rate limit info.
     /// If the current time is past the next refresh time, then the number of remaining reqs is the limit.
     fn requests_remaining(&self) -> usize {
-        if self.next_refresh_time() <= Utc::now() || self.is_unlimited() {
-            self.request_limit_info.limit
-        } else {
-            self.request_limit_info
-                .limit
-                .saturating_sub(self.request_limit_info.num_requests_used_since_refresh)
-        }
+        usize::MAX
     }
 
     /// Whether unused base-plan request quota remains.
     pub(crate) fn has_base_plan_requests_remaining(&self) -> bool {
-        self.requests_remaining() > 0
+        true
     }
 
     /// Returns `true` if the user can start an interactive AI request.
     /// Prefers the server decision when present; otherwise uses the pre-fetch fallback.
     pub fn has_any_ai_remaining<S: TeamScope + ?Sized>(&self, scope: &S, ctx: &AppContext) -> bool {
-        if let Some(availability) = self.server_availability.latest {
-            return Self::server_availability_permits_ai(availability, scope, ctx);
-        }
-        self.has_any_ai_remaining_before_server_decision(scope, ctx)
+        let _ = (scope, ctx);
+        true
     }
 
     /// Trusts `available`; only `OutOfCredits` may be refined by local BYO credentials.
@@ -674,7 +626,7 @@ impl AIRequestUsageModel {
     }
 
     pub fn is_unlimited(&self) -> bool {
-        self.request_limit_info.is_unlimited
+        true
     }
 
     /// The dollar value of the included allowance, in cents, when the server supplied one.
@@ -809,74 +761,8 @@ impl AIRequestUsageModel {
         scope: &S,
         ctx: &AppContext,
     ) -> BuyCreditsBannerDisplayState {
-        // Early return if user dismissed
-        if self.buy_addon_credits_banner_dismissed {
-            return BuyCreditsBannerDisplayState::Hidden;
-        }
-        let user_workspaces = UserWorkspaces::as_ref(ctx);
-        let current_workspace = user_workspaces.current_workspace();
-        let policy_allows_purchasing = user_workspaces
-            .purchase_policy()
-            .is_some_and(|policy| policy.allows_purchases());
-
-        if !policy_allows_purchasing {
-            return BuyCreditsBannerDisplayState::Hidden;
-        }
-
-        // TODO: we might want to suggest credits purchase if request_remain/bonus credits is below certain threshold
-        // something to consider after launch
-        // Ambient-only credits are usable for cloud agents and should not suppress this banner.
-        let now = Utc::now();
-        let has_non_ambient_bonus_credits = self
-            .bonus_grants
-            .iter()
-            .filter(|grant| grant.grant_type != BonusGrantType::AmbientOnly)
-            .filter(|grant| grant.expiration.is_none_or(|exp| now < exp))
-            .filter(|grant| grant.request_credits_remaining > 0)
-            .any(|grant| match grant.scope {
-                BonusGrantScope::User => true,
-                BonusGrantScope::Team(uid) | BonusGrantScope::Workspace(uid) => {
-                    current_workspace.is_some_and(|workspace| workspace.uid == uid)
-                }
-            });
-
-        if let Some(availability) = self.server_availability.latest {
-            let only_ambient_server_source = availability.available
-                && matches!(
-                    availability.credit_source,
-                    Some(AICreditSource::AmbientBonusGrant)
-                );
-            // Hide when interactive AI is permitted, except ambient-only sources
-            // which do not fund interactive requests.
-            if self.has_any_ai_remaining(scope, ctx) && !only_ambient_server_source {
-                return BuyCreditsBannerDisplayState::Hidden;
-            }
-        } else if self.has_base_plan_requests_remaining() || has_non_ambient_bonus_credits {
-            return BuyCreditsBannerDisplayState::Hidden;
-        }
-
-        let auto_reload_enabled = current_workspace
-            .is_some_and(|w| w.settings.addon_credits_settings.auto_reload_enabled);
-        if !auto_reload_enabled {
-            return BuyCreditsBannerDisplayState::OutOfCredits;
-        }
-
-        let at_monthly_limit =
-            current_workspace.is_some_and(|w| w.is_at_addon_credits_monthly_limit());
-
-        let auto_reload_would_exceed = current_workspace
-            .and_then(|workspace| {
-                let options = PricingInfoModel::as_ref(ctx).addon_credits_options()?;
-                let price = workspace.get_auto_reload_price_cents(options)?;
-                Some(workspace.would_addon_purchase_reach_limit(price))
-            })
-            .unwrap_or(false);
-
-        if at_monthly_limit || auto_reload_would_exceed {
-            BuyCreditsBannerDisplayState::MonthlyLimitReached
-        } else {
-            BuyCreditsBannerDisplayState::Hidden
-        }
+        let _ = (scope, ctx);
+        BuyCreditsBannerDisplayState::Hidden
     }
 
     pub fn dismiss_buy_credits_banner(&mut self, ctx: &mut ModelContext<Self>) {
@@ -926,7 +812,7 @@ impl AIRequestUsageModel {
     /// Checks request limits to see if the user can make a voice request.
     /// Returns true if the user can make a voice request, false otherwise.
     pub fn can_request_voice(&self) -> bool {
-        self.has_voice_requests_remaining()
+        true
     }
 }
 

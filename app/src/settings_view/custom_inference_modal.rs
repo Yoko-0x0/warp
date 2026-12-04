@@ -151,7 +151,10 @@ impl CustomEndpointModal {
                 ..Default::default()
             };
             let mut editor = EditorView::single_line(options, ctx);
-            editor.set_placeholder_text("Please include 'https://'", ctx);
+            editor.set_placeholder_text(
+                "e.g., https://api.example.com/v1 or http://localhost:11434/v1",
+                ctx,
+            );
             if let Some(ep) = endpoint {
                 editor.set_buffer_text(&ep.url, ctx);
             }
@@ -546,7 +549,6 @@ impl CustomEndpointModal {
     fn is_valid(&self, app: &AppContext) -> bool {
         let name = self.endpoint_name_editor.as_ref(app).buffer_text(app);
         let url = self.endpoint_url_editor.as_ref(app).buffer_text(app);
-        let api_key = self.api_key_editor.as_ref(app).buffer_text(app);
         let has_models = self.model_rows.iter().any(|row| {
             !row.name_editor
                 .as_ref(app)
@@ -554,7 +556,7 @@ impl CustomEndpointModal {
                 .trim()
                 .is_empty()
         });
-        is_endpoint_form_valid(&name, &url, &api_key, has_models)
+        is_endpoint_form_valid(&name, &url, has_models)
     }
 
     fn focus_editor(&self, editor: &ViewHandle<EditorView>, ctx: &mut ViewContext<Self>) {
@@ -837,7 +839,7 @@ impl View for CustomEndpointModal {
 
         // API key
         column.add_child(
-            Container::new(label("API key"))
+            Container::new(label("API key (optional)"))
                 .with_margin_bottom(4.)
                 .finish(),
         );
@@ -1082,12 +1084,8 @@ fn validate_url(url: &str) -> Result<(), &'static str> {
     validate_custom_endpoint_url(url)
 }
 
-fn is_endpoint_form_valid(name: &str, url: &str, api_key: &str, has_models: bool) -> bool {
-    !name.trim().is_empty()
-        && !url.trim().is_empty()
-        && !api_key.trim().is_empty()
-        && has_models
-        && validate_url(url).is_ok()
+fn is_endpoint_form_valid(name: &str, url: &str, has_models: bool) -> bool {
+    !name.trim().is_empty() && !url.trim().is_empty() && has_models && validate_url(url).is_ok()
 }
 
 impl TypedActionView for CustomEndpointModal {
